@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>LA Competitive Audit — Interactive Deck</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root{
+      --la-blue:#003A70; /* deep navy */
+      --la-gold:#FFB81C; /* accent gold */
+      --la-sky:#4FB3F6;  /* accent sky */
+      --ink:#101418; --muted:#6b7280; --bg:#f7f7f8; --card:#ffffff;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial}
+    header{background:linear-gradient(135deg,var(--la-blue),#001e3d);color:#fff;padding:28px 18px}
+    header .wrap{max-width:1080px;margin:0 auto;display:flex;gap:18px;align-items:center;justify-content:space-between}
+    h1{font-size:22px;margin:0}
+    .muted{color:#e5e7eb;font-size:13px}
+    main{max-width:1080px;margin:18px auto;padding:0 18px}
+    .card{background:var(--card);border-radius:14px;box-shadow:0 1px 2px rgba(10,18,28,.07),0 8px 32px rgba(10,18,28,.06);padding:18px;margin:12px 0}
+    .row{display:flex;gap:14px;flex-wrap:wrap}
+    .grow{flex:1 1 420px}
+    label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+    input[type=email],input[type=password]{width:100%;padding:10px 12px;border:1px solid #e5e7eb;border-radius:10px}
+    button{background:var(--la-blue);color:#fff;border:none;border-radius:10px;padding:10px 14px;cursor:pointer;font-weight:600}
+    button.secondary{background:#e5e7eb;color:#111827}
+    .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    nav.tabs{display:flex;gap:6px;margin:8px 0 0}
+    nav.tabs button{background:#eef2f7;color:#111827}
+    nav.tabs button.active{background:var(--la-gold);color:#111}
+    .kpi{display:grid;grid-template-columns:repeat(4,minmax(140px,1fr));gap:10px}
+    .kpi .tile{background:#fff;border:1px solid #eef2f7;border-radius:12px;padding:12px}
+    .tile b{display:block;font-size:22px;margin-top:6px}
+    table{width:100%;border-collapse:collapse;font-size:14px}
+    th,td{border-bottom:1px solid #eef2f7;padding:8px 6px;text-align:left}
+    th{color:#374151;font-weight:600;background:#fafafa}
+    .right{text-align:right}
+    footer{color:var(--muted);font-size:12px;text-align:center;margin:24px 0}
+    /* print */
+    @media print{
+      header, .toolbar, nav.tabs, #loginView{display:none!important}
+      body{background:#fff}
+      .card{box-shadow:none;border:1px solid #e5e7eb}
+      canvas{break-inside:avoid}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div>
+        <h1>LA Competitive Audit — Interactive Deck</h1>
+        <div class="muted">Internal use • Login required • JSON-driven</div>
+      </div>
+      <div class="toolbar">
+        <input type="file" id="fileInput" accept="application/json" />
+        <button id="btnPrint" title="Print / Save as PDF">Export</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- LOGIN -->
+  <main id="loginView" class="card" style="max-width:560px">
+    <h2 style="margin:0 0 8px 0">Sign in</h2>
+    <div class="muted" style="margin-bottom:10px">Enter your email and passcode to view the deck.</div>
+    <div class="row">
+      <div class="grow">
+        <label>Email</label>
+        <input id="email" type="email" placeholder="you@latourism.org" />
+      </div>
+      <div class="grow">
+        <label>Passcode</label>
+        <input id="passcode" type="password" placeholder="••••••" />
+      </div>
+    </div>
+    <div style="margin-top:10px;display:flex;gap:8px">
+      <button id="btnLogin">Enter</button>
+      <button class="secondary" id="btnDemo">Use sample data</button>
+    </div>
+    <div class="muted" style="margin-top:8px">Tip: you can replace data anytime via the **Upload JSON** button.</div>
+  </main>
+
+  <!-- APP -->
+  <main id="appView" style="display:none">
+    <div class="card">
+      <nav class="tabs">
+        <button class="tabBtn active" data-tab="overview">Overview</button>
+        <button class="tabBtn" data-tab="rfp">RFP Loss</button>
+        <button class="tabBtn" data-tab="incentives">Incentives</button>
+        <button class="tabBtn" data-tab="table">Data Table</button>
+        <button class="tabBtn" data-tab="email">Exec Email Draft</button>
+        <button class="tabBtn" data-tab="json">Raw JSON</button>
+      </nav>
+    </div>
+
+    <!-- OVERVIEW -->
+    <section class="card" data-panel="overview">
+      <div class="kpi">
+        <div class="tile"><span class="muted">Cities compared</span><b id="kpiCities">—</b></div>
+        <div class="tile"><span class="muted">RFP loss markets</span><b id="kpiLoss">—</b></div>
+        <div class="tile"><span class="muted">Avg incentive ($/RN)</span><b id="kpiIncentive">—</b></div>
+        <div class="tile"><span class="muted">Top city by buzz*</span><b id="kpiBuzz">—</b></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <div class="grow"><canvas id="pieLoss"></canvas></div>
+        <div class="grow"><canvas id="barIncent"></canvas></div>
+      </div>
+      <div class="muted" style="margin-top:8px">*Buzz uses LinkedIn engagement if present in your JSON; otherwise “—”.</div>
+    </section>
+
+    <!-- RFP LOSS -->
+    <section class="card" data-panel="rfp" style="display:none">
+      <h3 style="margin-top:0">RFP Loss by Market</h3>
+      <canvas id="pieLoss2"></canvas>
+    </section>
+
+    <!-- INCENTIVES -->
+    <section class="card" data-panel="incentives" style="display:none">
+      <h3 style="margin-top:0">Incentives by Destination</h3>
+      <canvas id="barIncent2"></canvas>
+    </section>
+
+    <!-- TABLE -->
+    <section class="card" data-panel="table" style="display:none">
+      <h3 style="margin-top:0">Incentive & Market Table</h3>
+      <div id="tableWrap"></div>
+    </section>
+
+    <!-- EMAIL DRAFT -->
+    <section class="card" data-panel="email" style="display:none">
+      <h3 style="margin-top:0">Executive Email Draft</h3>
+      <p class="muted">Pre-populated from your JSON. Edit and copy into email.</p>
+      <textarea id="emailDraft" style="width:100%;height:260px;border:1px solid #e5e7eb;border-radius:10px;padding:12px"></textarea>
+      <div style="margin-top:8px">
+        <button id="btnCopy">Copy draft</button>
+      </div>
+    </section>
+
+    <!-- RAW JSON -->
+    <section class="card" data-panel="json" style="display:none">
+      <h3 style="margin-top:0">Current JSON</h3>
+      <pre id="jsonView" style="white-space:pre-wrap;background:#0b1220;color:#d1d7ff;padding:12px;border-radius:10px;overflow:auto;max-height:420px"></pre>
+    </section>
+
+    <footer>© Internal use — LA Competitive Audit. Palette: LA blue / gold / sky.</footer>
+  </main>
+
+  <script>
+    /* ======== CONFIG (edit these) ======== */
+    const PASSCODE = "YourPasscode";          // set your passcode
+    const ALLOWED_DOMAIN = "";                // e.g., "latourism.org" (empty to allow any)
+    const ACCESS_NOTIFY = "you@example.com";  // opens a mailto draft on successful login
+
+    /* ======== SAMPLE DATA (fallback) ======== */
+    const SAMPLE = {
+      rfpLoss: [
+        { market: "CA – Orange County", share: 33 },
+        { market: "CA – San Diego", share: 24 },
+        { market: "AZ – Phoenix / Scottsdale", share: 12 },
+        { market: "TX – Dallas / Fort Worth", share: 7 },
+        { market: "NV – Las Vegas", share: 5 },
+        { market: "FL – Orlando", share: 4 },
+        { market: "IL – Chicago", share: 4 },
+        { market: "CA – Santa Barbara", share: 4 },
+        { market: "CO – Denver", share: 4 },
+        { market: "TX – Austin", share: 3 }
+      ],
+      incentives: [
+        { dmo:"Los Angeles", type:"rebate", valuePerRN:10, cap:5000, notes:"We Love LA; bookings through 2026-06-30" },
+        { dmo:"Visit Dallas", type:"credit", valuePerRN:null, cap:null, notes:"~3% master-bill credit via TPID; hotel offers" },
+        { dmo:"Experience Scottsdale", type:"rebate", valuePerRN:4, cap:5000, notes:"Summer windows; minimums" },
+        { dmo:"San Diego", type:"none", valuePerRN:null, cap:null, notes:"Bureau services; property promos only" },
+        { dmo:"Phoenix", type:"none", valuePerRN:null, cap:null, notes:"Emphasizes access & PCC, not cash" },
+        { dmo:"Las Vegas", type:"none", valuePerRN:null, cap:null, notes:"Sells scale & infrastructure; strong tools" }
+      ],
+      linkedin: [
+        { dmo:"Visit Dallas", followers:16126, posts30d:8, avgERpct:0.18, topERpct:0.65 },
+        { dmo:"LVCVA", followers:41000, posts30d:10, avgERpct:0.12, topERpct:0.40 },
+        { dmo:"Visit Orlando", followers:47000, posts30d:12, avgERpct:0.10, topERpct:0.33 },
+        { dmo:"San Diego TA", followers:23000, posts30d:7, avgERpct:0.15, topERpct:0.38 }
+      ],
+      findings: [
+        "LA, Dallas, Scottsdale present simple, public incentives; others lean on services or scale.",
+        "Regional clarity matters: OC + San Diego dominate LA’s lost-RFP share.",
+        "Transparent TPID mechanics (Dallas) are a benchmark for durable visibility.",
+        "LA’s district-first narrative is a differentiator if made default in the first pitch."
+      ],
+      issues: [
+        "Downtown-first pitch limits regional awareness & trust",
+        "Incentives underutilized early in planner journey",
+        "Budget constraints mute sub-regional presence at missions"
+      ],
+      sources: []
+    };
+
+    /* ======== STATE ======== */
+    let DATA = structuredClone(SAMPLE);
+    let charts = [];
+
+    /* ======== HELPERS ======== */
+    const $ = s => document.querySelector(s);
+    const panels = () => [...document.querySelectorAll("[data-panel]")];
+
+    function notifyAccess(email){
+      if(!ACCESS_NOTIFY) return;
+      const body = encodeURIComponent(`User ${email} accessed at ${new Date().toISOString()}`);
+      location.href = `mailto:${ACCESS_NOTIFY}?subject=LA%20Audit%20Access&body=${body}`;
+    }
+
+    function domainAllowed(email){
+      if(!ALLOWED_DOMAIN) return true;
+      const d = (email.split("@")[1]||"").toLowerCase();
+      return d === ALLOWED_DOMAIN.toLowerCase();
+    }
+
+    function show(viewApp){
+      $("#loginView").style.display = viewApp ? "none":"block";
+      $("#appView").style.display = viewApp ? "block":"none";
+    }
+
+    function setActiveTab(name){
+      document.querySelectorAll(".tabBtn").forEach(b=>{
+        b.classList.toggle("active", b.dataset.tab===name);
+      });
+      panels().forEach(p=>{
+        p.style.display = (p.dataset.panel===name) ? "block":"none";
+      });
+    }
+
+    function clearCharts(){
+      charts.forEach(c=>c.destroy());
+      charts = [];
+    }
+
+    function avgIncentive(){
+      const vals = DATA.incentives.map(i=>Number(i.valuePerRN||0)).filter(v=>!isNaN(v));
+      if(!vals.length) return "—";
+      const avg = vals.reduce((a,b)=>a+b,0)/vals.length;
+      return `$${avg.toFixed(2)}`;
+    }
+
+    function topBuzz(){
+      if(!DATA.linkedin || !DATA.linkedin.length) return "—";
+      const sorted = [...DATA.linkedin].sort((a,b)=> (b.avgERpct||0)-(a.avgERpct||0));
+      return sorted[0]?.dmo || "—";
+    }
+
+    function renderKPIs(){
+      $("#kpiCities").textContent = (DATA.incentives?.length||0).toString();
+      $("#kpiLoss").textContent   = (DATA.rfpLoss?.length||0).toString();
+      $("#kpiIncentive").textContent = avgIncentive();
+      $("#kpiBuzz").textContent = topBuzz();
+    }
+
+    function renderCharts(){
+      clearCharts();
+
+      const pieCtx = $("#pieLoss").getContext("2d");
+      charts.push(new Chart(pieCtx,{
+        type:"pie",
+        data:{
+          labels: DATA.rfpLoss.map(x=>x.market),
+          datasets:[{ data: DATA.rfpLoss.map(x=>x.share),
+            backgroundColor:["#003A70","#FFB81C","#4FB3F6","#22c55e","#ef4444","#8b5cf6","#14b8a6","#f59e0b","#e11d48","#64748b"]}]}
+      }));
+
+      const barCtx = $("#barIncent").getContext("2d");
+      charts.push(new Chart(barCtx,{
+        type:"bar",
+        data:{
+          labels: DATA.incentives.map(x=>x.dmo),
+          datasets:[{ label:"$ per Room Night", data: DATA.incentives.map(x=>x.valuePerRN||0),
+            backgroundColor:"#FFB81C", borderColor:"#003A70"}]
+        },
+        options:{scales:{y:{beginAtZero:true}}}
+      }));
+
+      const pie2 = $("#pieLoss2").getContext("2d");
+      charts.push(new Chart(pie2,{type:"doughnut",
+        data:{labels: DATA.rfpLoss.map(x=>x.market), datasets:[{data: DATA.rfpLoss.map(x=>x.share)}]}}));
+
+      const bar2 = $("#barIncent2").getContext("2d");
+      charts.push(new Chart(bar2,{type:"bar",
+        data:{labels: DATA.incentives.map(x=>x.dmo),
+          datasets:[{label:"$ per RN", data: DATA.incentives.map(x=>x.valuePerRN||0)}]},
+        options:{scales:{y:{beginAtZero:true}}}
+      }));
+    }
+
+    function renderTable(){
+      const wrap = $("#tableWrap"); wrap.innerHTML="";
+      const tbl = document.createElement("table");
+      const thead = document.createElement("thead");
+      thead.innerHTML = `<tr><th>Destination</th><th>Type</th><th class="right">$ / RN</th><th class="right">Cap</th><th>Notes</th></tr>`;
+      const tbody = document.createElement("tbody");
+      (DATA.incentives||[]).forEach(i=>{
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${i.dmo||""}</td><td>${i.type||""}</td>
+          <td class="right">${i.valuePerRN!=null?("$"+i.valuePerRN):"—"}</td>
+          <td class="right">${i.cap!=null?i.cap:"—"}</td>
+          <td>${i.notes||""}</td>`;
+        tbody.appendChild(tr);
+      });
+      tbl.appendChild(thead); tbl.appendChild(tbody); wrap.appendChild(tbl);
+    }
+
+    function renderJSON(){
+      $("#jsonView").textContent = JSON.stringify(DATA,null,2);
+    }
+
+    function buildEmailDraft(){
+      const lines = [];
+      lines.push("Subject: Systemic Challenges in How LA is Sold");
+      lines.push("");
+      lines.push("Hi Adam and Mario,");
+      lines.push("");
+      lines.push("Based on our internal audit, there are structural issues in how LA is positioned versus competing markets:");
+      (DATA.issues||[]).forEach((x,i)=>lines.push(`${i+1}. ${x}`));
+      lines.push("");
+      lines.push("Key findings:");
+      (DATA.findings||[]).forEach((x,i)=>lines.push(`• ${x}`));
+      lines.push("");
+      lines.push("Thanks,");
+      lines.push("Andy");
+      $("#emailDraft").value = lines.join("\n");
+    }
+
+    function renderAll(){
+      renderKPIs();
+      renderCharts();
+      renderTable();
+      renderJSON();
+      buildEmailDraft();
+    }
+
+    /* ======== EVENTS ======== */
+    document.addEventListener("click",(e)=>{
+      const t = e.target;
+      if(t.classList.contains("tabBtn")){
+        setActiveTab(t.dataset.tab);
+      }
+    });
+
+    $("#btnLogin").addEventListener("click",()=>{
+      const email = $("#email").value.trim();
+      const pass  = $("#passcode").value.trim();
+      if(!email) return alert("Enter your email.");
+      if(ALLOWED_DOMAIN && !domainAllowed(email)) return alert(`Use your ${ALLOWED_DOMAIN} email.`);
+      if(pass !== PASSCODE) return alert("Incorrect passcode.");
+      show(true);
+      renderAll();
+      if(ACCESS_NOTIFY){
+        notifyAccess(email);
+      }
+    });
+
+    $("#btnDemo").addEventListener("click",()=>{
+      // show app with sample without passcode (handy for quick demo)
+      show(true); DATA = structuredClone(SAMPLE); renderAll();
+    });
+
+    $("#btnCopy").addEventListener("click",()=>{
+      $("#emailDraft").select(); document.execCommand("copy");
+      alert("Draft copied.");
+    });
+
+    $("#btnPrint").addEventListener("click",()=> window.print());
+
+    // Load JSON via file upload
+    $("#fileInput").addEventListener("change", (ev)=>{
+      const f = ev.target.files?.[0]; if(!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try{
+          const obj = JSON.parse(String(r.result||"{}"));
+          DATA = obj; renderAll();
+          setActiveTab("overview");
+          alert("JSON loaded.");
+        }catch(err){ alert("Invalid JSON."); }
+      };
+      r.readAsText(f);
+    });
+
+    // default tab
+    setActiveTab("overview");
+  </script>
+</body>
+</html>
